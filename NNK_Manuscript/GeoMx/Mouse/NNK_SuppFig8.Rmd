@@ -1,0 +1,265 @@
+---
+title: "NNK_manuscript_SuppFig8"
+output: html_document
+date: "2026-09-30"
+---
+
+#Libraries
+```{r}
+library(ggplot2)
+library(ggrepel)
+library(dplyr)
+library(TCGAbiolinks)
+library(survminer)
+library(survival)
+library(SummarizedExperiment)
+library(tidyverse)
+library(DESeq2)
+library(GSVA)
+library(limma)
+library(DESeq2)
+library(tibble)
+library(tidyr)
+library(circlize)
+library(scales)
+library(pgirmess)
+```
+
+#Datasets
+```{r}
+norm_counts <- read.csv("NNK_DSP_NormCounts.csv", header = T, row.names = 1)
+meta <- read.csv("NNK_DSP_Metadata.csv", header = T)
+```
+
+#B cell TLS sig - Supp Fig 8B
+```{r}
+genes <- c("Ccl19", "Cxcl9", "Cxcl10", "Cxcl13", "Ccl21a", "Ccl12", "Ccl4", "Ccl5", "Ccl8", "Cxcl9")
+
+log2_subset <- subset(logcounts, rownames(logcounts) %in% genes)
+log2_subset <- data.frame(t(log2_subset))
+log2_subset <- log2_subset[order(rownames(log2_subset)),]
+log2_subset <- cbind(log2_subset, meta)
+
+log2_tumor <- subset(log2_subset, log2_subset$Segment.new == "Tumor")
+log2_tumor <- subset(log2_tumor, log2_tumor$Gender == "Female")
+
+
+#log2 Normalized based on Tumor segment subdivided by maturity - 12 CK
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Ccl4, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Ccl4") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))+
+  ylim(2,5)
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Cxcl13, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Cxcl13") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))+
+  ylim(1.5,5)
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Ccl8, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Ccl8") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Ccl5, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Ccl5") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Cxcl10, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Cxcl10") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))+
+  ylim(1,6.5)
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Ccl12, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Ccl12") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))+
+  ylim(1, 4)
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Ccl21a, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Ccl21a") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4"))+
+  ylim(0.5,4)
+
+ggplot(log2_tumor, aes(x=factor(Maturity.new, level=c("No_TLS", "LA", "TLS_Germ")), y=Cxcl9, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Activity") +
+  ylab("log2(Norm Counts") +
+  ggtitle("Cxcl9") +
+  theme_bw() +
+  scale_fill_manual(values = c(No_TLS = "greenyellow", LA = "green4", TLS_Germ = "lightgoldenrod4")) +
+  ylim(0, 8)
+
+#statistics 
+notls <- subset(log2_tumor, log2_tumor$Maturity.new == "No_TLS")
+tls <- subset(log2_tumor, log2_tumor$Maturity.new == "LA")
+gc <- subset(log2_tumor, log2_tumor$Maturity.new == "TLS_Germ")
+
+gene_notls <- notls$Ccl21a
+gene_tls <- tls$Ccl21a
+gene_gc <- gc$Ccl21a
+
+ccl4 <- data.frame(log2_tumor[,c(1,16)])
+names(ccl4) <- c("exp", "status")
+shapiro.test(gene_notls) #only 2 so i guess...normal?
+shapiro.test(gene_tls) #p-value = 0.9191
+shapiro.test(gene_gc) #p-value = 0.8114
+my.aov <- aov(ccl4$exp ~ ccl4$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`ccl4$status`
+#diff        lwr      upr     p adj
+#No_TLS-LA       0.2251281 -0.9456120 1.395868 0.8665055
+#TLS_Germ-LA     0.4914260 -0.4085291 1.391381 0.3448063
+#TLS_Germ-No_TLS 0.2662979 -1.0306754 1.563271 0.8495282
+
+cxcl13 <- data.frame(log2_tumor[,c(2,16)])
+names(cxcl13) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.2667
+shapiro.test(gene_gc) #p-value = 0.3177
+my.aov <- aov(cxcl13$exp ~ cxcl13$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`cxcl13$status`
+#diff       lwr       upr     p adj
+#No_TLS-LA       -0.6828117 -2.464921 1.0992981 0.5776162
+#TLS_Germ-LA     -0.3902024 -1.760121 0.9797163 0.7335914
+#TLS_Germ-No_TLS  0.2926093 -1.681654 2.2668722 0.9180037
+
+cxcl9 <- data.frame(log2_tumor[,c(3,16)])
+names(cxcl9) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.1286
+shapiro.test(gene_gc) #p-value = 0.1694
+my.aov <- aov(cxcl9$exp ~ cxcl9$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`cxcl9$status`
+#diff       lwr      upr     p adj
+#No_TLS-LA       -1.004662 -4.812709 2.803386 0.7658300
+#TLS_Germ-LA      1.753624 -1.173646 4.680893 0.2838247
+#TLS_Germ-No_TLS  2.758285 -1.460359 6.976930 0.2295037
+
+ccl8 <- data.frame(log2_tumor[,c(4,16)])
+names(ccl8) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.1019
+shapiro.test(gene_gc) #p-value = 0.9753
+my.aov <- aov(ccl8$exp ~ ccl8$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`ccl8$status`
+#diff        lwr      upr     p adj
+#No_TLS-LA       -1.1121142 -3.2586511 1.034423 0.3802460
+#TLS_Germ-LA      0.3869731 -1.2630829 2.037029 0.8090932
+#TLS_Germ-No_TLS  1.4990873 -0.8788965 3.877071 0.2516703
+
+
+ccl5 <- data.frame(log2_tumor[,c(5,16)])
+names(ccl5) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.4522
+shapiro.test(gene_gc) #p-value = 0.7143
+my.aov <- aov(ccl5$exp ~ ccl5$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`ccl5$status`
+#diff        lwr      upr     p adj
+#No_TLS-LA       -0.7020578 -2.7004727 1.296357 0.6282242
+#TLS_Germ-LA      1.0589460 -0.4772477 2.595140 0.1988867
+#TLS_Germ-No_TLS  1.7610038 -0.4528870 3.974895 0.1268686
+
+
+ccl12 <- data.frame(log2_tumor[,c(6,16)])
+names(ccl12) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.7752
+shapiro.test(gene_gc) #p-value = 0.1449
+my.aov <- aov(ccl12$exp ~ ccl12$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`ccl12$status`
+#diff        lwr      upr     p adj
+#No_TLS-LA        0.1221468 -1.2060111 1.450305 0.9674483
+#TLS_Germ-LA      0.1030406 -0.9179225 1.124004 0.9609524
+#TLS_Germ-No_TLS -0.0191062 -1.4904706 1.452258 0.9993386
+
+
+cxcl10 <- data.frame(log2_tumor[,c(7,16)])
+names(cxcl10) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.08549
+shapiro.test(gene_gc) #p-value = 0.8892
+my.aov <- aov(cxcl10$exp ~ cxcl10$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`cxcl10$status`
+#diff       lwr      upr     p adj
+#No_TLS-LA       -0.8240108 -3.730130 2.082109 0.7355983
+#TLS_Germ-LA      1.0553388 -1.178613 3.289291 0.4426908
+#TLS_Germ-No_TLS  1.8793496 -1.340118 5.098817 0.3005981
+
+ccl19 <- data.frame(log2_tumor[,c(8,16)])
+names(ccl19) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.254
+shapiro.test(gene_gc) #p-value = 0.2483
+my.aov <- aov(ccl19$exp ~ ccl19$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`ccl19$status`
+#diff        lwr       upr     p adj
+#No_TLS-LA       -0.6934292 -1.5130562 0.1261978 0.1014263
+#TLS_Germ-LA     -0.1018399 -0.7318922 0.5282124 0.9033805
+#TLS_Germ-No_TLS  0.5915893 -0.3164127 1.4995913 0.2316130
+
+
+ccl21a <- data.frame(log2_tumor[,c(9,16)])
+names(ccl21a) <- c("exp", "status")
+shapiro.test(gene_notls) #2 samples
+shapiro.test(gene_tls) #p-value = 0.12
+shapiro.test(gene_gc) #p-value = 0.3818
+my.aov <- aov(ccl21a$exp ~ ccl21a$status)
+summary(my.aov)
+TukeyHSD(my.aov)
+#$`ccl21a$status`
+#diff       lwr       upr     p adj
+#No_TLS-LA       -0.2963847 -1.642136 1.0493663 0.8292549
+#TLS_Germ-LA     -0.1349065 -1.169394 0.8995805 0.9358059
+#TLS_Germ-No_TLS  0.1614782 -1.329376 1.6523327 0.9551845
+
+```
