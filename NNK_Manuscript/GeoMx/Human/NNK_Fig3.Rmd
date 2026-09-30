@@ -1,0 +1,176 @@
+---
+title: "NNK_manuscript_Fig3"
+output: html_document
+date: "2026-09-30"
+---
+
+#Libraries
+```{r}
+library(ggplot2)
+library(ggrepel)
+library(dplyr)
+library(TCGAbiolinks)
+library(survminer)
+library(survival)
+library(SummarizedExperiment)
+library(tidyverse)
+library(DESeq2)
+library(GSVA)
+library(limma)
+library(DESeq2)
+library(tibble)
+library(tidyr)
+library(circlize)
+library(scales)
+library(pgirmess)
+```
+
+#Datasets
+```{r}
+norm_counts <- read.csv("NNK_DSP_NormCounts.csv", header = T, row.names = 1)
+meta <- read.csv("NNK_DSP_Metadata.csv", header = T)
+ipa <- read.csv("IPA_curat_data.csv", header = T)
+```
+
+
+#Boxplots Graphs - IFR1, CCL20, Pglyrp1 (Fig 3I)
+```{r}
+logcounts <- log2(norm_counts)
+
+
+genes <- c('Ccl20', 'Irf1', 'Pglyrp1')
+
+log2_subset <- subset(logcounts, rownames(logcounts) %in% genes)
+log2_subset <- data.frame(t(log2_subset))
+log2_subset <- log2_subset[order(rownames(log2_subset)),]
+log2_subset <- cbind(log2_subset, meta)
+
+log2_b <- subset(log2_subset, log2_subset$Segment_.Name._Label. == "B cells")
+log2_bt <- subset(log2_b, log2_b$ROIComments == "TA TLS")
+log2_btf <- subset(log2_bt, log2_bt$Gender == "Female")
+
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Ccl20, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Ccl20") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(2.5,6.5)
+
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Irf1, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Irf1") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(5.3,7.3)
+
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Pglyrp1, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Pglyrp1") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(3,7.4)
+
+tls <- subset(log2_btf, log2_btf$Maturity.new == "LA")
+gc <- subset(log2_btf, log2_btf$Maturity.new == "TLS_Germ")
+
+gene_tls <- tls$Pglyrp1
+gene_gc <- gc$Pglyrp1
+
+#Ccl20
+shapiro.test(gene_tls) #p-value = 0.1373
+shapiro.test(gene_gc) #p-value = 0.6886
+var.test(gene_tls, gene_gc) #p-value = 0.3389
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.05544
+
+#Irf1
+shapiro.test(gene_tls) #p-value = 0.4246
+shapiro.test(gene_gc) #p-value = 0.8535
+var.test(gene_tls, gene_gc) #p-value = 0.6207
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.02227
+
+#Pglyrp1
+shapiro.test(gene_tls) #p-value = 0.7436
+shapiro.test(gene_gc) #p-value = 0.4567
+var.test(gene_tls, gene_gc) #p-value = 0.4029
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.09685
+```
+
+#B cell activation Boxplots (Fig 3J)
+```{r}
+#B cell activation 
+logcounts <- data.frame(t(logcounts))
+
+genes <- c('Il6','Lgals1','Rnf168','Parp3','Rif1','Gpr183','Cd28','Xbp1','Xrcc4','Cd40lg','Tbx21','Spi1',
+           'Slc15a4','Ercc1','Ndfip1','Pms2','Icosl','Phf14','Exo1','Il2','Cd19','Trp53bp1','Gapt','Pagr1a',
+           'Itm2a','Hspd1','St3gal1','Batf','Shld1','Itfg2','Pou2af1','Ptprc','Kmt5b','Cd40','Nfkbiz','Lgals8',
+           'Tgfb1','Ung','Swap70','Msh2','Exosc3','Tfrc','Il21','Kmt5c','Hmces','Aicda','Lig4','Mlh1','Ada',
+           'Enpp1','Shld3','Msh6','Bcl6','Atad5','Paxip1','Nbn','Rnf8','Cd180','Mad2l2','Shld2')
+
+log2_subset <- subset(logcounts, rownames(logcounts) %in% genes)
+log2_subset <- data.frame(t(log2_subset))
+log2_subset <- log2_subset[order(rownames(log2_subset)),]
+log2_subset <- cbind(log2_subset, meta)
+
+log2_b <- subset(log2_subset, log2_subset$Segment_.Name._Label. == "B cells")
+log2_bt <- subset(log2_b, log2_b$ROIComments == "TA TLS")
+log2_btf <- subset(log2_bt, log2_bt$Gender == "Female")
+
+tls <- subset(log2_btf, log2_btf$Maturity.new == "LA")
+gc <- subset(log2_btf, log2_btf$Maturity.new == "TLS_Germ")
+
+#Bcell activation
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Il6, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Il6") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(1.8,3.8)
+
+gene_tls <- tls$Il6
+gene_gc <- gc$Il6
+
+shapiro.test(gene_tls) #p-value = 0.00478
+shapiro.test(gene_gc) #p-value = 0.8554
+wilcox.test(gene_tls,gene_gc) #p-value = 0.0422
+
+
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Lgals1, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Lgals1") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(5.2,8)
+
+gene_tls <- tls$Lgals1
+gene_gc <- gc$Lgals1
+
+shapiro.test(gene_tls) #p-value = 0.7242
+shapiro.test(gene_gc) #p-value = 0.7015
+var.test(gene_tls, gene_gc) #p-value = 0.04212
+t.test(gene_tls, gene_gc) #p-value = 0.04906
+```
+
+
+#IPA Dotplot (Fig 3K)
+```{r}
+ggplot(ipa, aes(x=Ratio, y=reorder(Ingenuity.Canonical.Pathways, Ratio)))+
+  geom_point(aes(size=Num, color=X.log.p.value.))+
+  theme_minimal()+
+  scale_color_gradient(low="red")
+```
+
