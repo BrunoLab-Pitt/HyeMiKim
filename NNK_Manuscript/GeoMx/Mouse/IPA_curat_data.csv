@@ -1,0 +1,21 @@
+﻿Ingenuity Canonical Pathways, -log(p-value),Ratio,z-score,Molecules,Num
+Interferon alpha/beta signaling,11.5,0.208,3.162,"BST2,IFIT2,IRF1,IRF7,IRF8,ISG15,SAMHD1,SOCS1,STAT1,XAF1",10
+Macrophage Classical Activation Signaling Pathway,9.55,0.096,2.309,"CCL20,CCL5,CD14,HLA-DOA,IRF1,IRF8,LTB,NFKB2,PARP14,SOCS1,STAT1,TNFSF10",12
+ICOS-ICOSL Signaling in T Helper Cells,7.43,0.1,2.828,"CD3E,HLA-DOA,IKBKE,IL2RB,IL2RG,ITK,LCK,NFKB2,VAV1",9
+Th1 and Th2 Activation Pathway,7.23,0.0794,#NUM!,"CD3E,CD8A,CXCR6,HLA-DOA,IL2RB,IL2RG,IRF1,SOCS1,STAT1,VAV1",10
+Activation of IRF by Cytosolic Pattern Recognition Receptors,6.97,0.143,1.89,"IFIT2,IKBKE,IRF7,ISG15,NFKB2,STAT1,ZBP1",7
+Primary Immunodeficiency Signaling,6.77,0.188,#NUM!,"CD3E,CD8A,IL2RG,LCK,TAP1,TAP2",6
+Antigen Presentation Pathway,6.16,0.227,2.236,"HLA-DOA,NLRC5,TAP1,TAP2,TAPBP",5
+DDX58/IFIH1-mediated induction of interferon-alpha/beta,6.06,0.106,2.646,"IKBKE,IRF7,ISG15,NFKB2,NLRC5,UBA7,UBE2L6",7
+CGAS-STING Signaling Pathway,5.94,0.0808,2.828,"CCL20,IKBKE,IRF1,LTB,NFKB2,STAT1,TNFSF10,ZBP1",8
+Interferon Signaling,5.61,0.179,1.342,"IRF1,ISG15,SOCS1,STAT1,TAP1",5
+Role of Pattern Recognition Receptors in Recognition of Bacteria and Viruses,5.59,0.0727,2.236,"C1QA,C1QB,CCL5,IRF7,LTB,NFKB2,Oas1a/Oas1g,TNFSF10",8
+CTLA4 Signaling in Cytotoxic T Lymphocytes,5.53,0.06,-2.121,"CD3E,CD8A,CD8B,HLA-DOA,ITK,LCK,NFKB2,RAC2,VAV1",9
+Crosstalk between Dendritic Cells and Natural Killer Cells,5.33,0.109,2.449,"IL2RB,IL2RG,LTB,NFKB2,PRF1,TNFSF10",6
+T Cell Receptor Signaling,5.28,0.0559,3,"CD3E,CD8A,CD8B,HLA-DOA,IKBKE,ITK,LCK,NFKB2,VAV1",9
+Th1 Pathway,5.21,0.0795,1.633,"CD3E,CD8A,HLA-DOA,IRF1,SOCS1,STAT1,VAV1",7
+Interleukin-2 family signaling,4.81,0.125,2.236,"IL21R,IL2RB,IL2RG,LCK,STAT1",5
+CD28 Signaling in T Helper Cells,4.78,0.0686,2.236,"CD3E,HLA-DOA,IKBKE,ITK,LCK,NFKB2,VAV1",7
+iNOS Signaling,4.56,0.111,2,"CD14,IKBKE,IRF1,NFKB2,STAT1",5
+PKCθ Signaling in T Lymphocytes,4.33,0.0583,2.646,"CD3E,HLA-DOA,IKBKE,LCK,NFKB2,RAC2,VAV1",7
+Immunoregulatory interactions between a Lymphoid and a non-Lymphoid cell,4.25,0.0962,2.236,"CD3E,CD8A,CD8B,CD96,ITGA4",5

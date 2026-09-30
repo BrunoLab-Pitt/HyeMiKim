@@ -1,0 +1,91 @@
+---
+title: "NNK_manuscript_SuppFig6"
+output: html_document
+date: "2026-09-30"
+---
+
+#Libraries
+```{r}
+library(ggplot2)
+library(ggrepel)
+library(dplyr)
+library(TCGAbiolinks)
+library(survminer)
+library(survival)
+library(SummarizedExperiment)
+library(tidyverse)
+library(DESeq2)
+library(GSVA)
+library(limma)
+library(DESeq2)
+library(tibble)
+library(tidyr)
+library(circlize)
+library(scales)
+library(pgirmess)
+```
+
+#Datasets
+```{r}
+norm_counts <- read.csv("NNK_DSP_NormCounts.csv", header = T, row.names = 1)
+meta <- read.csv("NNK_DSP_Metadata.csv", header = T)
+```
+
+#Exhaustion Modeling - Supp Fig 6E
+```{r}
+logcounts <- log2(norm_counts)
+
+genes <- c('Pdcd1','Havcr2', 'Lag3', 'Tigit', 'Ctla4', 'Cd244', 'Cd160', 'Btla', 'Tnfrsf4', 'Tnfrsf9',
+           'Tox','Nr4a1', 'Nr4a2', 'Nr4a3', 'Batf', 'Batf3', 'Eomes', 'Prdm1', 'Tcf7', 'Mt1','Mt2',
+           'Gnl3','Hells')
+
+#norm_subset <- subset(norm_counts, rownames(norm_counts) %in% genes)
+norm_subset <- t(norm_counts)
+norm_subset <- norm_subset[order(rownames(norm_subset)),]
+norm_subset <- cbind(norm_subset, meta)
+
+norm_fem <- subset(norm_subset, norm_subset$Gender %in% "Female")
+norm_b <- subset(norm_fem, norm_fem$Segment_.Name._Label. %in% "B cells")
+norm_ta <- subset(norm_b, norm_b$ROIComments %in% "TA TLS")
+norm_ta <- norm_ta[,1:14810]
+
+genes <- c("Mki67", "Ms4a1")
+log2_subset <- subset(logcounts, rownames(logcounts) %in% genes)
+log2_subset <- data.frame(t(log2_subset))
+log2_subset <- log2_subset[order(rownames(log2_subset)),]
+log2_subset <- cbind(log2_subset, meta)
+
+log2_fem <- subset(log2_subset, log2_subset$Gender %in% "Female")
+log2_b <- subset(log2_fem, log2_fem$Segment_.Name._Label. %in% "B cells")
+log2_ta <- subset(log2_b, log2_b$ROIComments %in% "TA TLS")
+
+
+custom_gene_set <- list("Custom" = c('Pdcd1','Havcr2', 'Lag3', 'Tigit', 'Ctla4', 'Cd244', 'Cd160', 'Btla', 'Tnfrsf4', 'Tnfrsf9',
+                                     'Tox','Nr4a1', 'Nr4a2', 'Nr4a3', 'Batf', 'Batf3', 'Eomes', 'Prdm1', 'Tcf7', 'Mt1','Mt2',
+                                     'Gnl3','Hells'))
+
+norm_ta_mat <- as.matrix(t(norm_ta))
+
+gsvaPar <- gsvaParam(norm_ta_mat,custom_gene_set)
+gsea_res <- as.data.frame(gsva(gsvaPar))
+
+gsva <- as.data.frame(t(gsea_res))
+gsva$Maturity.new <- c("TLS_Germ","TLS_Germ","TLS_Germ","LA","TLS_Germ","LA","LA","LA","LA","LA")
+gsva <- cbind(gsva, log2_ta$Mki67)
+colnames(gsva)[3] <- "Mki67"
+
+gsva_tls <- subset(gsva, gsva$Maturity.new %in% "LA")
+gsva_gc <- subset(gsva, gsva$Maturity.new %in% "TLS_Germ")
+
+model_tls <- lm(Mki67 ~ Custom, data = gsva_tls)
+model_tls_summary <- summary(model_tls)
+
+model_gc <- lm(Mki67 ~ Custom, data = gsva_gc)
+model_gc_summary <- summary(model_gc)
+
+ggplot(gsva, aes(x=Custom, y=Mki67, color = Maturity.new))+
+  geom_point()+
+  geom_smooth(method=lm, se=FALSE, fullrange=TRUE)+
+  theme_minimal()
+
+```
