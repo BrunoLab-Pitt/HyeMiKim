@@ -1,0 +1,600 @@
+---
+title: "NNK_manuscript_SuppFig7"
+output: html_document
+date: "2026-09-30"
+---
+
+#Libraries
+```{r}
+library(ggplot2)
+library(ggrepel)
+library(dplyr)
+library(TCGAbiolinks)
+library(survminer)
+library(survival)
+library(SummarizedExperiment)
+library(tidyverse)
+library(DESeq2)
+library(GSVA)
+library(limma)
+library(DESeq2)
+library(tibble)
+library(tidyr)
+library(circlize)
+library(scales)
+library(pgirmess)
+```
+
+#Datasets
+```{r}
+norm_counts <- read.csv("NNK_DSP_NormCounts.csv", header = T, row.names = 1)
+meta <- read.csv("NNK_DSP_Metadata.csv", header = T)
+lr_db <- "ligand_receptor_mouse.csv"
+```
+
+#Apoptosis bar charts - Supp Fig 7B
+```{r}
+#Apoptosis
+logcounts <- data.frame(t(logcounts))
+
+genes <- c('Bcl2l1',#Bclx
+           'Bcl2l11', #Bim
+           'Bax',
+           'Bak1', #Bak
+           'Fas')
+
+log2_subset <- subset(logcounts, rownames(logcounts) %in% genes)
+log2_subset <- data.frame(t(log2_subset))
+log2_subset <- log2_subset[order(rownames(log2_subset)),]
+log2_subset <- cbind(log2_subset, meta)
+
+log2_b <- subset(log2_subset, log2_subset$Segment_.Name._Label. == "B cells")
+log2_bt <- subset(log2_b, log2_b$ROIComments == "TA TLS")
+log2_btf <- subset(log2_bt, log2_bt$Gender == "Female")
+
+#Apoptosis 
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Bcl2l11, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Bcl2l11") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(3.5,4.2)
+
+ggplot(log2_btf, aes(x=factor(Maturity.new, level=c("LA", "TLS_Germ")), y=Bax, fill=Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y",stackdir = "center") +
+  xlab("TLS Status") +
+  ylab("log2(Norm Counts)") +
+  ggtitle("Bax") +
+  theme_bw() +
+  scale_fill_manual(values = c(LA = "lightblue3", TLS_Germ = "khaki2"))+
+  ylim(4.8,5.7)
+```
+
+
+#B cell subsets - Supp Fig 7C
+```{r}
+logcounts <- log2(norm_counts)
+
+# expr: genes x samples (log2 CPM / log2 TPM preferred)
+# gene_sets: named list of character vectors
+
+gsva_params <- gsvaParam(
+  expr = as.matrix(logcounts),
+  geneSets = list(TH1 = th1),
+  kcdf = "Gaussian",
+  maxDiff = TRUE
+)
+
+gsva_scores <- gsva(gsva_params)
+
+#from Hye Mi - Naive
+naive <- c('Ighd','Ighm')
+gc <- c('Ly77','Fas')
+abc <- c('Itgax','Tbx21')
+reg <- c("Il10", "Il35", "Tgfb1") 
+pb <- c('Cd38','Nt5e','Cd80','Pdcd1lg2','Cr2','Fcer2a','Sdc1','Plxnb2')
+         
+         
+gsva_param <- gsvaParam(
+  expr = as.matrix(logcounts),
+  geneSets = list(Naive = naive, GC = gc, ABC = abc, Reg = reg, PB = pb),
+  kcdf = "Gaussian",
+  maxDiff = TRUE
+)
+
+gsva_scores <- data.frame(gsva(gsva_param))
+
+gsva <-data.frame(t(gsva_scores))
+gsva$id <- rownames(gsva)
+gsva <- gsva[order(rownames(gsva)),]
+gsva <- cbind(gsva, meta)
+
+female_gsva <- subset(gsva, gsva$Gender %in% "Female")
+tls_gsva <- subset(female_gsva, female_gsva$Maturity.new %in% c("LA", "TLS_Germ"))
+immune_gsva <- subset(tls_gsva, tls_gsva$Segment.new %in% "Immune")
+other_gsva <- subset(immune_gsva, immune_gsva$Segment_.Name._Label. %in% "Other")
+b_gsva <- subset(immune_gsva, immune_gsva$Segment_.Name._Label. %in% "B cells")
+
+#Naive
+ggplot(b_gsva , aes(x=Segment_.Name._Label., y=Naive, fill = Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y", stackdir = "center", position = position_jitterdodge(jitter.width = 0.15)) +
+  xlab("Tissue Segment") +
+  ylab("GSVA Score") +
+  ggtitle("Naive B cell Signature") +
+  theme_bw()
+
+#GC
+ggplot(b_gsva , aes(x=Segment_.Name._Label., y=GC, fill = Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y", stackdir = "center", position = position_jitterdodge(jitter.width = 0.15)) +
+  xlab("Tissue Segment") +
+  ylab("GSVA Score") +
+  ggtitle("GC B cell Signature") +
+  theme_bw()
+
+#ABC
+ggplot(b_gsva , aes(x=Segment_.Name._Label., y=ABC, fill = Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y", stackdir = "center", position = position_jitterdodge(jitter.width = 0.15)) +
+  xlab("Tissue Segment") +
+  ylab("GSVA Score") +
+  ggtitle("ABC B cell Signature") +
+  theme_bw()
+
+#Reg 
+ggplot(b_gsva , aes(x=Segment_.Name._Label., y=Reg, fill = Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y", stackdir = "center", position = position_jitterdodge(jitter.width = 0.15)) +
+  xlab("Tissue Segment") +
+  ylab("GSVA Score") +
+  ggtitle("Reg B cell Signature") +
+  theme_bw()
+
+#Plasmablast
+ggplot(b_gsva , aes(x=Segment_.Name._Label., y=PB, fill = Maturity.new)) +
+  geom_boxplot() +
+  geom_dotplot(binaxis = "y", stackdir = "center", position = position_jitterdodge(jitter.width = 0.15)) +
+  xlab("Tissue Segment") +
+  ylab("GSVA Score") +
+  ggtitle("Plasmablast cell Signature") +
+  theme_bw()
+
+#Stats 
+b_tls <- subset(other_gsva, b_gsva$Maturity.new %in% "LA")
+b_gc <- subset(other_gsva, b_gsva$Maturity.new %in% "TLS_Germ")
+
+gene_tls <- b_tls$PB
+gene_gc <- b_gc$PB
+
+#Naive sig
+shapiro.test(gene_tls) #p-value = 0.9964
+shapiro.test(gene_gc) #p-value = 0.2197
+var.test(gene_tls, gene_gc) #p-value = 0.5486
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.1091
+
+#GC sig
+shapiro.test(gene_tls) #p-value = 0.8544
+shapiro.test(gene_gc) #p-value = 0.5032
+var.test(gene_tls, gene_gc) #p-value = 0.2158
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.2294
+
+#ABC B
+shapiro.test(gene_tls) #p-value = 0.8224
+shapiro.test(gene_gc) #p-value = 0.1881
+var.test(gene_tls, gene_gc) #p-value = 0.6206
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.0716
+
+#Reg B sig
+shapiro.test(gene_tls) #p-value = 0.3191
+shapiro.test(gene_gc) #p-value = 0.2122
+var.test(gene_tls, gene_gc) #-value = 0.4328
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.7701
+
+#Plasma sig
+shapiro.test(gene_tls) #p-value = 0.09319
+shapiro.test(gene_gc) #p-value = 0.3131
+var.test(gene_tls, gene_gc) #p-value = 0.9622
+t.test(gene_tls, gene_gc, var.equal = T) #p-value = 0.1381
+```
+
+#Circos Plots LR Interactions - Supp Fig 7D
+```{r}
+genes <- c("Ctla4", 'Cd28', 'Icos', 'Cd40', 'Tnfrsf13c', 'Tnfrs13b','Tnfrsf17', 'Ackr1', 'Cxcr5', 'Cxcr3', 'Icosl', 'Cd40lg', 'Tnfsf13b', 
+           'Cxcl13')
+logcounts <- log2(norm_counts)
+
+metadata <- meta %>%
+  mutate(group = paste(Maturity.new, Segment_.Name._Label., sep = "_"))
+
+log2_subset <- subset(logcounts, rownames(logcounts) %in% genes)
+log2_subset <- data.frame(t(log2_subset))
+log2_subset <- log2_subset[order(rownames(log2_subset)),]
+log2_subset <- cbind(log2_subset, metadata)
+
+gene_cols <- colnames(log2_subset[,1:13])
+
+group_expr <- log2_subset %>%
+  mutate(group = paste(Maturity.new, Segment_.Name._Label., sep = "_")) %>%
+  group_by(group) %>%
+  summarise(across(all_of(gene_cols), mean)) %>%
+  column_to_rownames("group")
+
+log2_subset <- subset(log2_subset, log2_subset$Gender %in% "Female")
+log2_subset <- subset(log2_subset, log2_subset$ROIComments %in% "TA TLS")
+
+lr_pairs <- lr_db %>%
+  filter(Ligand_mouse %in% colnames(group_expr),
+         Receptor_mouse %in% colnames(group_expr))
+
+LA_B_to_Other <- data.frame(
+  ligand = lr_pairs$Ligand_mouse,
+  receptor = lr_pairs$Receptor_mouse,
+  source_group = "LA_B cells",
+  target_group = "LA_Other",
+  score = as.numeric(group_expr["LA_B cells", lr_pairs$Ligand_mouse]) *
+    as.numeric(group_expr["LA_Other", lr_pairs$Receptor_mouse])
+)
+
+LA_Other_to_B <- data.frame(
+  ligand = lr_pairs$Ligand_mouse,
+  receptor = lr_pairs$Receptor_mouse,
+  source_group = "LA_Other",
+  target_group = "LA_B cells",
+  score = as.numeric(group_expr["LA_Other", lr_pairs$Ligand_mouse]) *
+    as.numeric(group_expr["LA_B cells", lr_pairs$Receptor_mouse])
+)
+
+
+GC_B_to_Other <- data.frame(
+  ligand = lr_pairs$Ligand_mouse,
+  receptor = lr_pairs$Receptor_mouse,
+  source_group = "TLS_Germ_B cells",
+  target_group = "TLS_Germ_Other",
+  score = as.numeric(group_expr["TLS_Germ_B cells", lr_pairs$Ligand_mouse]) *
+    as.numeric(group_expr["TLS_Germ_Other", lr_pairs$Receptor_mouse])
+)
+
+GC_Other_to_B <- data.frame(
+  ligand = lr_pairs$Ligand_mouse,
+  receptor = lr_pairs$Receptor_mouse,
+  source_group = "TLS_Germ_Other",
+  target_group = "TLS_Germ_B cells",
+  score = as.numeric(group_expr["TLS_Germ_Other", lr_pairs$Ligand_mouse]) *
+    as.numeric(group_expr["TLS_Germ_B cells", lr_pairs$Receptor_mouse])
+)
+
+all_interactions <- bind_rows(
+  LA_B_to_Other,
+  LA_Other_to_B,
+  GC_B_to_Other,
+  GC_Other_to_B
+)
+
+all_interactions_rec <- subset(all_interactions, all_interactions$receptor %in% genes)
+all_interactions_rec <- na.omit(all_interactions_rec)
+all_interactions_lig <- subset(all_interactions, all_interactions$ligand %in% genes)
+all_interactions_lig <- na.omit(all_interactions_lig)
+
+select_interactions <- rbind(all_interactions_lig, all_interactions_rec)
+
+
+select_interactions_LA <- subset(select_interactions, select_interactions$source_group %in% c("LA_B cells", "LA_Other"))
+select_interactions_GC <- subset(select_interactions, select_interactions$source_group %in% c("TLS_Germ_B cells", "TLS_Germ_Other"))
+
+circos.clear()
+
+#Split genes by source group
+plot_df <- select_interactions_LA %>%
+  mutate(
+    ligand_sector   = paste(ligand, source_group, sep = "|"),
+    receptor_sector = paste(receptor, source_group, sep = "|")
+  )
+
+#⃣ Define sectors
+all_sectors <- unique(c(
+  plot_df$ligand_sector,
+  plot_df$receptor_sector
+))
+
+sector_source <- sapply(strsplit(all_sectors, "\\|"), tail, 1)
+
+# Order sectors LEFT (B cells) / RIGHT (Other)
+groups <- unique(sector_source)
+group1_nodes <- all_sectors[sector_source == groups[1]]
+group2_nodes <- all_sectors[sector_source == groups[2]]
+
+ordered_nodes <- c(group1_nodes, group2_nodes)
+
+#Gap separation (robust)
+gap_vector <- c(
+  if(length(group1_nodes) > 1) rep(1, length(group1_nodes) - 1),
+  15,
+  if(length(group2_nodes) > 1) rep(1, length(group2_nodes) - 1),
+  15
+)
+
+circos.par(
+  gap.after = gap_vector,
+  start.degree = 90
+)
+
+#Color definitions
+source_colors <- c(
+  "LA_B cells" = "#1F3A8A",   # dark blue
+  "LA_Other"   = "#8B0000"    # dark red
+)
+
+target_colors <- c(
+  "LA_B cells" = "#6BAED6",   # light blue
+  "LA_Other"   = "#FB6A4A"    # light red
+)
+
+#Node colors (by source)
+node_colors <- setNames(
+  source_colors[sector_source],
+  all_sectors
+)
+
+#Prepare chord input
+chord_input <- plot_df %>%
+  select(
+    from = ligand_sector,
+    to   = receptor_sector,
+    score,
+    target_group
+  )
+
+#Scale interaction scores → arrow width
+chord_input$score_scaled <- scales::rescale(
+  sqrt(chord_input$score),
+  to = c(2, 12)
+)
+
+#Arrow colors (by target)
+link_colors <- target_colors[chord_input$target_group]
+
+#Draw directional chord diagram
+chordDiagram(
+  x = chord_input[, c("from", "to", "score_scaled")],
+  order = ordered_nodes,
+  grid.col = node_colors,
+  col = link_colors,
+  directional = 1,
+  direction.type = "arrows",
+  link.arr.type = "big.arrow",
+  link.arr.length = 0.18,
+  link.arr.width = 0.12,
+  transparency = 0.15,
+  annotationTrack = "grid",
+  preAllocateTracks = list(track.height = 0.12)
+)
+
+#Clean gene labels (remove "|group")
+circos.trackPlotRegion(
+  track.index = 1,
+  panel.fun = function(x, y) {
+    sector.name <- get.cell.meta.data("sector.index")
+    gene_name <- sub("\\|.*$", "", sector.name)
+    
+    xcenter <- get.cell.meta.data("xcenter")
+    ylim    <- get.cell.meta.data("ylim")
+    
+    circos.text(
+      x = xcenter,
+      y = ylim[2] + 0.1,
+      labels = gene_name,
+      facing = "clockwise",
+      niceFacing = TRUE,
+      adj = c(0, 0.5),
+      cex = 0.6
+    )
+  },
+  bg.border = NA
+)
+
+#Legends
+
+#Node color = source
+legend(
+  "topleft",
+  legend = names(source_colors),
+  fill = source_colors,
+  border = NA,
+  bty = "n",
+  title = "Source (Node Color)"
+)
+
+#Arrow color = target
+legend(
+  "topright",
+  legend = names(target_colors),
+  fill = target_colors,
+  border = NA,
+  bty = "n",
+  title = "Target (Arrow Color)"
+)
+
+#Interaction score thickness legend
+#Representative scores: min, median, max
+score_vals <- round(c(min(chord_input$score),
+                      median(chord_input$score),
+                      max(chord_input$score)), 2)
+
+score_scaled_vals <- scales::rescale(
+  sqrt(score_vals),
+  to = c(2, 12)
+)
+
+par(xpd = TRUE) #allow legend outside plot area
+legend(
+  "bottomleft",
+  legend = score_vals,
+  title = "Interaction Score\n(Arrow Width)",
+  lwd = score_scaled_vals,
+  col = "black",
+  bty = "n",
+  seg.len = 2
+)
+
+circos.clear()
+
+#Split genes by source group
+plot_df <- select_interactions_GC %>%
+  mutate(
+    ligand_sector   = paste(ligand, source_group, sep = "|"),
+    receptor_sector = paste(receptor, source_group, sep = "|")
+  )
+
+#Define sectors
+all_sectors <- unique(c(
+  plot_df$ligand_sector,
+  plot_df$receptor_sector
+))
+
+sector_source <- sapply(strsplit(all_sectors, "\\|"), tail, 1)
+
+#Order sectors LEFT (B cells) / RIGHT (Other)
+groups <- unique(sector_source)
+group1_nodes <- all_sectors[sector_source == groups[1]]
+group2_nodes <- all_sectors[sector_source == groups[2]]
+
+ordered_nodes <- c(group1_nodes, group2_nodes)
+
+#Gap separation (robust)
+gap_vector <- c(
+  if(length(group1_nodes) > 1) rep(1, length(group1_nodes) - 1),
+  15,
+  if(length(group2_nodes) > 1) rep(1, length(group2_nodes) - 1),
+  15
+)
+
+circos.par(
+  gap.after = gap_vector,
+  start.degree = 90
+)
+
+#Color definitions
+source_colors <- c(
+  "TLS_Germ_B cells" = "#38761d",   # dark blue
+  "TLS_Germ_Other"   = "#6a329f"    # dark red
+)
+
+target_colors <- c(
+  "TLS_Germ_B cells" = "#93c47d",   # dark blue
+  "TLS_Germ_Other"   = "#8e7cc3"
+)
+
+
+#Node colors (by source)
+node_colors <- setNames(
+  source_colors[sector_source],
+  all_sectors
+)
+
+#Prepare chord input
+chord_input <- plot_df %>%
+  select(
+    from = ligand_sector,
+    to   = receptor_sector,
+    score,
+    target_group
+  )
+
+#Scale interaction scores → arrow width
+chord_input$score_scaled <- scales::rescale(
+  sqrt(chord_input$score),
+  to = c(2, 12)
+)
+
+#Arrow colors (by target)
+link_colors <- target_colors[chord_input$target_group]
+
+#Draw directional chord diagram
+chordDiagram(
+  x = chord_input[, c("from", "to", "score_scaled")],
+  order = ordered_nodes,
+  grid.col = node_colors,
+  col = link_colors,
+  directional = 1,
+  direction.type = "arrows",
+  link.arr.type = "big.arrow",
+  link.arr.length = 0.18,
+  link.arr.width = 0.12,
+  transparency = 0.15,
+  annotationTrack = "grid",
+  preAllocateTracks = list(track.height = 0.12)
+)
+
+#Clean gene labels (remove "|group")
+circos.trackPlotRegion(
+  track.index = 1,
+  panel.fun = function(x, y) {
+    sector.name <- get.cell.meta.data("sector.index")
+    gene_name <- sub("\\|.*$", "", sector.name)
+    
+    xcenter <- get.cell.meta.data("xcenter")
+    ylim    <- get.cell.meta.data("ylim")
+    
+    circos.text(
+      x = xcenter,
+      y = ylim[2] + 0.1,
+      labels = gene_name,
+      facing = "clockwise",
+      niceFacing = TRUE,
+      adj = c(0, 0.5),
+      cex = 0.6
+    )
+  },
+  bg.border = NA
+)
+
+#Legends
+
+#Node color = source
+legend(
+  "topleft",
+  legend = names(source_colors),
+  fill = source_colors,
+  border = NA,
+  bty = "n",
+  title = "Source (Node Color)"
+)
+
+#Arrow color = target
+legend(
+  "topright",
+  legend = names(target_colors),
+  fill = target_colors,
+  border = NA,
+  bty = "n",
+  title = "Target (Arrow Color)"
+)
+
+#Interaction score thickness legend
+#Representative scores: min, median, max
+score_vals <- round(c(min(chord_input$score),
+                      median(chord_input$score),
+                      max(chord_input$score)), 2)
+
+score_scaled_vals <- scales::rescale(
+  sqrt(score_vals),
+  to = c(2, 12)
+)
+
+par(xpd = TRUE) #allow legend outside plot area
+legend(
+  "bottomleft",
+  legend = score_vals,
+  title = "Interaction Score\n(Arrow Width)",
+  lwd = score_scaled_vals,
+  col = "black",
+  bty = "n",
+  seg.len = 2
+)
+
+```
