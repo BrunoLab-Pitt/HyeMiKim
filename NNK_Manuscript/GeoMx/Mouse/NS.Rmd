@@ -1,0 +1,70 @@
+---
+title: "Nanostring Analysis"
+author: "Rajesh Acharya"
+output: html_document
+---
+
+## Setup
+
+```{r setup, message=FALSE, warning=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+library(dplyr)
+library(tibble)
+library(readxl)
+library(limma)
+library(pheatmap)
+library(RColorBrewer)
+library(ggplot2)
+library(ggplotify)
+dir.create("heatmaps", showWarnings = FALSE)
+```
+
+## Load data
+
+```{r load-data}
+G <- read_excel("counts_q3.xlsx", "TargetCountMatrix")$TargetName
+A1 <- read_excel("counts_q3.xlsx", "SegmentProperties") %>% mutate(matchid = tolower(gsub(" ", "", SegmentDisplayName, fixed = TRUE))) %>%
+  left_join(read_excel("annotations.xlsx", "Summary") %>% mutate(SegmentDisplayName = paste(Scan_Name, `ROI_(Label)`, `Segment_(Name/_Label)`, sep = " | "), matchid = tolower(gsub(" ", "", SegmentDisplayName, fixed = TRUE))), by = "matchid") %>%
+  rename(SegmentDisplayName = SegmentDisplayName.x) %>%
+  mutate(segtype = ifelse(tolower(SegmentLabel) %in% c("b cells", "other"), "Immune", "Tumor"), combined_id = paste0(ScanLabel, " | ", ROILabel, " | ", segtype))
+A2 <- filter(A1, !duplicated(combined_id))
+C2 <- data.matrix(column_to_rownames(read_excel("counts_raw.xlsx", "TargetCountMatrix"), "TargetName"))
+C2 <- t(rowsum(t(C2[G, A1$SegmentDisplayName]), A1$combined_id)); q <- apply(C2, 2, quantile, 0.75)
+C2 <- (t(t(C2) / q) * exp(mean(log(q))))[, A2$combined_id]
+```
+
+## Differential expression and heatmap function
+
+```{r de-function}
+hc <- list(Pval = c(insignificant = "white", `p < 0.05` = "grey75", `p < 0.01` = "grey50", `p < 0.005` = "grey25", `p < 0.001` = "black"), log2FC = c(`LogFC < 1` = "white", `LogFC > 1` = "black"))
+R <- function(id, a, g, ct, hv) {
+  a <- column_to_rownames(a, "combined_id"); m <- C2[, rownames(a)]; x <- a[[g]]
+  d <- model.matrix(~ 0 + x); colnames(d) <- sub("^x", "", colnames(d))
+  f <- lmFit(voom(m, d), d, block = a$SlideName, correlation = duplicateCorrelation(m, d, block = a$SlideName)$consensus)
+  o <- rownames_to_column(topTable(eBayes(contrasts.fit(f, makeContrasts(contrasts = ct, levels = d))), coef = 1, number = Inf), "Gene")
+  e <- o %>% filter(abs(logFC) >= 1, adj.P.Val <= 0.05) %>% arrange(adj.P.Val, abs(logFC))
+  print(paste0(id, ": ", nrow(e))); w <- nrow(e) < 10
+  h <- top_n(if (w) arrange(o, adj.P.Val, abs(logFC)) else e, 50, B)
+  r <- data.frame(Pval = as.character(cut(h$adj.P.Val, c(-Inf, .001, .005, .01, .05, Inf), rev(names(hc$Pval)))), log2FC = ifelse(abs(h$logFC) <= 1, "LogFC < 1", "LogFC > 1"), row.names = h$Gene)
+  st <- if (w) "top 50 genes arranged by adj.P.Val & abs(logFC)" else "abs(logFC) >= 1 , p <= 0.05"
+  u <- unique(a$Maturity.y)
+  p <- pheatmap(log2(m[rownames(r), ] + 0.001), main = paste0(id, " | ", st), scale = "row", cluster_cols = TRUE, annotation_col = a[colnames(m), hv], annotation_row = r,
+    annotation_colors = c(list(Maturity.y = setNames(brewer.pal(length(u), "Dark2"), u)), hc))
+  ggsave(paste0("heatmaps/", id, "hm.pdf"), as.ggplot(p), width = 12, height = 10)
+}
+```
+
+## Supplemental Figure 7A - TLS maturity: combined immune segments
+
+```{r de-tls-maturity-immune}
+a <- A2 %>% filter(tolower(Gender.y) == "female", grepl("TA-TLS", ROIComments.y), tolower(Maturity.y) %in% c("immature", "mature"), segtype == "Immune")
+R("p1a_1_limma_", a, "Maturity.y", "Immature - Mature", c("Maturity.y", "SlideName"))
+```
+
+## Supplemental Figure 8A - Tumor segments with and without TLS
+
+```{r de-tumor-tls-presence}
+rc <- c("Tumor w/ TLS" = "TLS", "Tumor w/o TLS" = "No_TLS")
+a <- A2 %>% filter(ROIComments.y %in% names(rc)) %>% mutate(TLS_Status = unname(rc[ROIComments.y]))
+R("p2_2_combined_limma_", a, "TLS_Status", "No_TLS - TLS", c("Maturity.y", "TLS_Status", "SlideName"))
+```
