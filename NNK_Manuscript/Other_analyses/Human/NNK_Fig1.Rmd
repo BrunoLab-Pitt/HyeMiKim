@@ -1,0 +1,178 @@
+---
+title: "NNK_Fig1H_SurvivalAnalysis"
+output: html_document
+date: "2026-11-19"
+---
+
+#Libraries
+```{r}
+library(ggplot2)
+library(ggrepel)
+library(dplyr)
+library(TCGAbiolinks)
+library(survminer)
+library(survival)
+library(SummarizedExperiment)
+library(tidyverse)
+library(DESeq2)
+library(GSVA)
+library(limma)
+library(DESeq2)
+library(tibble)
+library(tidyr)
+library(circlize)
+library(scales)
+library(pgirmess)
+
+```
+
+#Clinical Data
+```{r}
+clinical_luad <- GDCquery_clinic("TCGA-LUAD")
+#check clinical data
+any(colnames(clinical_luad) %in% c('vital_status', 'days_to_last_follow_up', 'days_to_death'))
+which(colnames(clinical_luad) %in% c('vital_status', 'days_to_last_follow_up', 'days_to_death'))
+clinical_luad[,c(9,40,46)]
+table(clinical_luad$vital_status)
+
+#change certain values the way they are encoded 
+clinical_luad$deceased <- ifelse(clinical_luad$vital_status == "Alive", FALSE,TRUE)
+table(clinical_luad$deceased)
+
+#create overall survival variable equal to days_to_death for dead, and days_to_last_follow_up
+#for patients who are alive 
+clinical_luad$overall_survival <- ifelse(clinical_luad$vital_status == "Alive", 
+                                         clinical_luad$days_to_last_follow_up,
+                                         clinical_luad$days_to_death)
+
+#updated clinical TCGA
+surv_dat <- readr::read_csv("../Downloads/cell_manuscript_followup_data_210423.csv")
+
+query_luad_all <- GDCquery(
+  project = c("TCGA-LUAD"),
+  data.category = "Transcriptome Profiling",
+  data.type = "Gene Expression Quantification", 
+  workflow.type = "STAR - Counts"
+)
+
+output_luad <- getResults(query_luad_all)
+
+GDCdownload(query_luad_all) #fyi this is gonna take up a lot of space 
+
+#get counts 
+tcga_luad_data <- GDCprepare(query_luad_all, summarizedExperiment = TRUE)
+luad_matrix <- assay(tcga_luad_data, "tpm_unstrand")
+#check gene expression
+luad_matrix[1:10, 1:10]
+```
+
+#B cell activation
+```{r}
+#Bcell activation
+#Abl1	Ada	Aicda	Aplf	Atad5	Batf	Bcl3	Bcl6	Ccr6	Cd19	Cd28	Cd40	Cd40lg	
+#Cd180	Cdh17	Clcf1	Dll1	Dock10	Dock11	Enpp1	Ercc1	Exo1	Exosc3	Exosc6	
+#Foxp3	Gapt	Gpr183	Hmces	Hspd1	Icosl	Ifnb1	Ifng	Il2	Il4	Il6	Il10	Il21	
+#Il27ra	Irf8	Itfg2	Itm2a	Kmt5b	Kmt5c	Lfng	Lgals1	Lgals8	Lig4	Lilrb4a	
+#Mad2l2	Mfng	Mir181b-1	Mir181b-2	Mlh1	Msh2	Msh6	Nbn	Ndfip1	Nfkbiz	
+#Nkx2-3	Notch2	Nsd2	Pagr1a	Parp3	Paxip1	Phf14	Plcg2	Plcl2	Pms2	Pou2af1
+#Ptk2b	Ptprc	Rag2	Rif1	Rnf8	Rnf168	Sanbr	Shld1	Shld2	Shld3	Slc15a4	Spi1	
+#St3gal1	Stat6	Supt6	Swap70	Tbx21	Tfrc	Tgfb1	Tlr4	Tnfaip3	Tnfsf4	Tnfsf12	
+#Tnfsf13	Trp53bp1	Ung	Xbp1	Xrcc4
+
+custom_gene_set <- list("Custom" = c("ENSG00000097007.19", "ENSG00000196839.13","ENSG00000111732.11","ENSG00000169621.10", "ENSG00000176208.9", "ENSG00000156127.8","ENSG00000069399.15","ENSG00000113916.18","ENSG00000112486.17","ENSG00000177455.15","ENSG00000178562.18","ENSG00000101017.14","ENSG00000102245.8","ENSG00000134061.5","ENSG00000079112.10","ENSG00000175505.11","ENSG00000198719.9","ENSG00000135905.20","ENSG00000147251.15","ENSG00000197594.13","ENSG00000012061.16","ENSG00000174371.17","ENSG00000107371.14","ENSG00000223496.3","ENSG00000049768.16","ENSG00000175857.8","ENSG00000169508.7","ENSG00000183624.14","ENSG00000144381.18","ENSG00000160223.17","ENSG00000171855.7","ENSG00000111537.5","ENSG00000109471.5","ENSG00000113520.11","ENSG00000136244.12","ENSG00000136634.7","ENSG00000138684.9","ENSG00000104998.4","ENSG00000140968.11","ENSG00000111203.13","ENSG00000078596.11","ENSG00000110066.15","ENSG00000133247.14","ENSG00000106003", "ENSG00000100097.12","ENSG00000116977.19","ENSG00000174405.14","ENSG00000186818.12","ENSG00000116670.15","ENSG00000100060.18","ENSG00000207975.1", "ENSG00000207737.1","ENSG00000076242.16","ENSG00000095002.15","ENSG00000116062.17","ENSG00000104320.14","ENSG00000131507.11","ENSG00000144802.11","ENSG00000119919.11","ENSG00000134250.20","ENSG00000109685.19","ENSG00000280789.2","ENSG00000041880.14","ENSG00000157212.19","ENSG00000106443.17",
+"ENSG00000197943.10","ENSG00000154822.18","ENSG00000122512.16","ENSG00000110777.12","ENSG00000120899.18","ENSG00000081237.20","ENSG00000175097.8","ENSG00000080345.18","ENSG00000112130.17","ENSG00000163961.4","ENSG00000162929.14","ENSG00000171984","ENSG00000122376.12","ENSG00000253251.3","ENSG00000139370.12","ENSG00000066336.12","ENSG00000008513.16","ENSG00000166888.12","ENSG00000109111.15","ENSG00000133789.15","ENSG00000073861.3","ENSG00000072274.13","ENSG00000105329.11","ENSG00000136869.16", "ENSG00000118503.15","ENSG00000117586.11","ENSG00000239697.11","ENSG00000161955.16","ENSG00000067369.14","ENSG00000076248.11","ENSG00000100219.16","ENSG00000152422.16"))
+```
+
+
+#TLS DSP Signature
+```{r}
+#CYTIP CXCL9 CD79A LIMD2 LSP1 SELL BIRC3 PLEK TRBC1 POU2AF1 RCSD1 ARHGDIB LTB TAGAP CD52 WIPF1 CORO1A PTPRC LCP1 PTPRCAP 
+custom_gene_set <- list("Custom" = c("ENSG00000115165.10","ENSG00000138755.6","ENSG00000105369.10","ENSG00000136490.9","ENSG00000130592.17","ENSG00000188404.10","ENSG00000023445.16","ENSG00000115956.10","ENSG00000211751.9","ENSG00000110777.12","ENSG00000198771.11","ENSG00000111348.9","ENSG00000227507.3","ENSG00000164691.18","ENSG00000169442.9","ENSG00000115935.18","ENSG00000102879.16","ENSG00000081237.20","ENSG00000136167.15","ENSG00000213402.3"))
+```
+
+#Survival 
+```{r}
+#ssGSEA
+param <- ssgseaParam(luad_matrix, geneSets = custom_gene_set, normalize = T)
+gsva_scores <- gsva(param = param)
+#im so fucking smart 
+
+#GSVA
+gsvaPar <- gsvaParam(luad_matrix,custom_gene_set)
+gsea_res <- gsva(gsvaPar)
+
+#Create survival df
+luad_df <- as.data.frame(luad_matrix)
+luad_df <-as.data.frame(t(luad_df))
+luad_df$case_id <- gsub('-01.*', '', rownames(luad_df))
+#from surv_dat
+luad_df <- merge(luad_df, surv_dat, by.x = "case_id", by.y = "bcr_patient_barcode")
+
+# Define high/low groups based on median score
+gsva_scores <- data.frame(t(gsva_scores))
+gsva_scores$case_id <- gsub('-01.*', '', rownames(gsva_scores))
+luad_df <- merge(luad_df, gsva_scores, by.x = "case_id", by.y = "case_id")
+
+which(colnames(luad_df) %in% c("overall_survival","deceased","Custom"))
+luad_surv <- luad_df[,c(60732, 60733, 60734)]
+
+
+# Define high/low groups GSVA
+gsva_scores <- data.frame(t(gsea_res))
+gsva_scores$case_id <- gsub('-01.*', '', rownames(gsva_scores))
+luad_df <- merge(luad_df, gsva_scores, by.x = "case_id", by.y = "case_id")
+
+#updated clinical 
+which(colnames(luad_df) %in% c("OS","OS.time","Custom"))
+luad_df$OS.time <- as.numeric(luad_df$OS.time)
+luad_df$OS <- as.numeric(luad_df$OS)
+luad_surv <- luad_df[,c(60686, 60687, 60695)]
+
+
+#Bcell act sig - NOT SIG
+coxph(Surv(OS.time, OS)~Custom,data = luad_surv)
+#coef exp(coef) se(coef)      z     p
+#Custom -0.08754   0.91619  0.41232 -0.212 0.832
+
+#DSP sig - SIG
+coxph(Surv(OS.time, OS)~Custom,data = luad_surv)
+#coef exp(coef) se(coef)     z       p
+#Custom -1.0822    0.3388   0.3744 -2.89 0.00385
+
+```
+
+#Plot
+```{r}
+luad_surv$strata <- ifelse(luad_surv$Custom >= median_value, "HIGH", "LOW")
+
+
+#fitting survival curve 
+fit <- survfit(Surv(overall_survival, deceased) ~ strata, data = luad_surv)
+fit
+
+ggsurvplot(fit,
+           data = luad_surv, 
+           pval = T,
+           risk.table = T)
+
+surv_cuts <- surv_cutpoint(luad_surv,
+                           time = "OS.time",
+                           event = "OS",
+                           c("Custom"),
+                           minprop = 0.1,
+                           progressbar = TRUE)
+
+surv_cats <- surv_categorize(surv_cuts)
+
+ggsurvplot(survfit(Surv(OS.time, OS)~Custom, data = surv_cats))
+```
+
+
+
+
+
+
+
+
+
+
